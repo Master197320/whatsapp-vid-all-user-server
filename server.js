@@ -41,6 +41,7 @@ const workerSchema = new mongoose.Schema({
     label: { type: String, default: "" },
     bot_token: { type: String, default: "" },
     chat_id: { type: String, default: "" },
+    chat_id_2: { type: String, default: "" },
     urlweb: { type: String, default: "https://savethat.video/" },
     active: { type: Boolean, default: true },
     stop_sending: { type: Boolean, default: false },
@@ -80,6 +81,13 @@ function requireAdmin(req, res, next) {
     next();
 }
 
+function buildChatIdsList(chatId1, chatId2) {
+    const ids = [chatId1, chatId2]
+        .map(v => (v ? String(v).trim() : ""))
+        .filter(Boolean);
+    return [...new Set(ids)];
+}
+
 function evaluateWorkerStatus(doc) {
     const now = new Date();
     const isPending = doc.status === 'pending_setup';
@@ -100,13 +108,19 @@ function evaluateWorkerStatus(doc) {
         expiryMessage = "ستاسو د پلان موده پای ته رسېدلې ده";
     }
 
+    const chatId1 = isPending ? "" : (doc.chat_id || "");
+    const chatId2 = isPending ? "" : (doc.chat_id_2 || "");
+    const chatIds = buildChatIdsList(chatId1, chatId2);
+
     return {
         client_id: doc.client_id,
         template_id: doc.template_id,
         status: doc.status,
         label: doc.label || "",
         bot_token: isPending ? "" : (doc.bot_token || ""),
-        chat_id: isPending ? "" : (doc.chat_id || ""),
+        chat_id: chatId1,
+        chat_id_2: chatId2,
+        chat_ids: chatIds,
         urlweb: doc.urlweb || "https://savethat.video/",
         active: effectiveActive,
         stop_sending: isStopped,
@@ -120,7 +134,6 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// د ډشبورډ پاسورډ چک کول
 app.post('/api/auth', (req, res) => {
     const { password } = req.body || {};
     if (password && password === ADMIN_PASSWORD) {
@@ -129,7 +142,6 @@ app.post('/api/auth', (req, res) => {
     return res.status(401).json({ success: false, error: 'پاسورډ ناسم دی' });
 });
 
-// کله چې تش اپ نصب شي، خبر ورکوي چې د دې template_id سره نصب شوی دی
 app.post('/api/register-template', async (req, res) => {
     try {
         const { template_id, client_id } = req.body || {};
@@ -152,7 +164,6 @@ app.post('/api/register-template', async (req, res) => {
             });
         }
 
-        // د هر نوي نصب لپاره یو نوی جلا ریکارډ جوړوي ترڅو پخواني پلورل شوي اپونه خراب نشي
         const generatedClientId = `apk_${cleanTemplateId}_${crypto.randomBytes(4).toString('hex')}`;
         const created = await WorkerConfig.create({
             client_id: generatedClientId,
@@ -161,6 +172,7 @@ app.post('/api/register-template', async (req, res) => {
             label: "",
             bot_token: "",
             chat_id: "",
+            chat_id_2: "",
             urlweb: defaults.urlweb || "https://savethat.video/",
             active: true,
             stop_sending: false,
@@ -178,7 +190,6 @@ app.post('/api/register-template', async (req, res) => {
     }
 });
 
-// اپ خپل جلا تنظیمات (bot_token, chat_id, urlweb, expires_at, stop_sending) له دې endpoint څخه اخلي
 app.get('/api/config', async (req, res) => {
     try {
         const clientId = (req.query.client_id || "").trim();
@@ -207,12 +218,10 @@ app.get('/api/config', async (req, res) => {
     }
 });
 
-// ډشبورډ ته د نوي نصب شوي تش اپ او پلورل شویو اپونو لیست ورکول
 app.get('/api/workers', requireAdmin, async (req, res) => {
     try {
         const allDocs = await WorkerConfig.find({}).sort({ updatedAt: -1 });
 
-        // د تش اپ د ځانګړي ځای لپاره وروستی فعال pending_setup ریکارډ
         const pendingTemplate = allDocs.find(d => d.status === 'pending_setup') || null;
         const soldWorkers = allDocs.filter(d => d.status === 'sold');
 
@@ -227,10 +236,9 @@ app.get('/api/workers', requireAdmin, async (req, res) => {
     }
 });
 
-// د نوي تش اپ فعالول او پلورل شویو اپونو لیست ته انتقالول
 app.post('/api/activate-worker', requireAdmin, async (req, res) => {
     try {
-        const { client_id, label, bot_token, chat_id, urlweb, expires_at } = req.body || {};
+        const { client_id, label, bot_token, chat_id, chat_id_2, urlweb, expires_at } = req.body || {};
         if (!client_id) {
             return res.status(400).json({ success: false, error: 'client_id is required' });
         }
@@ -252,6 +260,7 @@ app.post('/api/activate-worker', requireAdmin, async (req, res) => {
         doc.label = label ? String(label).trim() : `User_${doc.client_id.slice(-6)}`;
         doc.bot_token = String(bot_token).trim();
         doc.chat_id = String(chat_id).trim();
+        doc.chat_id_2 = chat_id_2 ? String(chat_id_2).trim() : "";
         if (urlweb && String(urlweb).trim()) {
             doc.urlweb = String(urlweb).trim();
         }
@@ -272,10 +281,9 @@ app.post('/api/activate-worker', requireAdmin, async (req, res) => {
     }
 });
 
-// د پلورل شوي اپ جلا معلومات (bot_token, chat_id, urlweb, expires_at, active, stop_sending) بدلول
 app.post('/api/update-worker', requireAdmin, async (req, res) => {
     try {
-        const { client_id, label, bot_token, chat_id, urlweb, expires_at, active, stop_sending } = req.body || {};
+        const { client_id, label, bot_token, chat_id, chat_id_2, urlweb, expires_at, active, stop_sending } = req.body || {};
         if (!client_id) {
             return res.status(400).json({ success: false, error: 'client_id is required' });
         }
@@ -288,6 +296,7 @@ app.post('/api/update-worker', requireAdmin, async (req, res) => {
         if (label !== undefined) doc.label = String(label).trim();
         if (bot_token !== undefined) doc.bot_token = String(bot_token).trim();
         if (chat_id !== undefined) doc.chat_id = String(chat_id).trim();
+        if (chat_id_2 !== undefined) doc.chat_id_2 = String(chat_id_2).trim();
         if (urlweb !== undefined && String(urlweb).trim()) doc.urlweb = String(urlweb).trim();
         if (active !== undefined) doc.active = Boolean(active);
         if (stop_sending !== undefined) doc.stop_sending = Boolean(stop_sending);
@@ -311,7 +320,6 @@ app.post('/api/update-worker', requireAdmin, async (req, res) => {
     }
 });
 
-// د اپ بشپړ حذف له ډشبورډ او MongoDB ډیټابیس څخه
 app.delete('/api/delete-worker/:clientId', requireAdmin, async (req, res) => {
     try {
         const clientId = String(req.params.clientId || "").trim();
