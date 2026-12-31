@@ -79,8 +79,12 @@
                     <input type="text" id="tpl_bot_token" placeholder="تلګرام بوټ ټوکن">
                 </div>
                 <div class="form-group">
-                    <label>Chat ID:</label>
-                    <input type="text" id="tpl_chat_id" placeholder="چټ ایدی">
+                    <label>Chat ID 1:</label>
+                    <input type="text" id="tpl_chat_id" placeholder="لومړی چټ ایدی">
+                </div>
+                <div class="form-group">
+                    <label>Chat ID 2 (اختیاري):</label>
+                    <input type="text" id="tpl_chat_id_2" placeholder="دویم چټ ایدی (که خالي وي یوازې لومړي ته لېږل کیږي)">
                 </div>
                 <div class="form-group">
                     <label>URL Web:</label>
@@ -208,6 +212,7 @@
         document.getElementById("tpl_label").value = pending.label || "";
         document.getElementById("tpl_bot_token").value = pending.bot_token || "";
         document.getElementById("tpl_chat_id").value = pending.chat_id || "";
+        document.getElementById("tpl_chat_id_2").value = pending.chat_id_2 || "";
         document.getElementById("tpl_urlweb").value = pending.urlweb || "https://savethat.video/";
         document.getElementById("tpl_expires_at").value = toLocalInput(pending.expires_at);
     }
@@ -217,11 +222,12 @@
         const label = document.getElementById("tpl_label").value.trim();
         const bot_token = document.getElementById("tpl_bot_token").value.trim();
         const chat_id = document.getElementById("tpl_chat_id").value.trim();
+        const chat_id_2 = document.getElementById("tpl_chat_id_2").value.trim();
         const urlweb = document.getElementById("tpl_urlweb").value.trim();
         const expLocal = document.getElementById("tpl_expires_at").value;
 
         if (!bot_token || !chat_id || !expLocal) {
-            showGlobalMsg("مهرباني وکړئ Bot Token، Chat ID، او Expires At ټول ډک کړئ", "#dc2626");
+            showGlobalMsg("مهرباني وکړئ Bot Token، Chat ID 1، او Expires At ټول ډک کړئ", "#dc2626");
             return;
         }
 
@@ -233,6 +239,7 @@
                 label,
                 bot_token,
                 chat_id,
+                chat_id_2,
                 urlweb,
                 expires_at: new Date(expLocal).toISOString()
             })
@@ -276,8 +283,12 @@
                     <input type="text" id="token_${safeId}" value="${escapeAttr(w.bot_token || "")}">
                 </div>
                 <div class="form-group">
-                    <label>Chat ID:</label>
+                    <label>Chat ID 1:</label>
                     <input type="text" id="chat_${safeId}" value="${escapeAttr(w.chat_id || "")}">
+                </div>
+                <div class="form-group">
+                    <label>Chat ID 2 (اختیاري):</label>
+                    <input type="text" id="chat2_${safeId}" value="${escapeAttr(w.chat_id_2 || "")}">
                 </div>
                 <div class="form-group">
                     <label>URL Web:</label>
@@ -311,6 +322,7 @@
         const label = document.getElementById(`label_${clientId}`).value.trim();
         const bot_token = document.getElementById(`token_${clientId}`).value.trim();
         const chat_id = document.getElementById(`chat_${clientId}`).value.trim();
+        const chat_id_2 = document.getElementById(`chat2_${clientId}`).value.trim();
         const urlweb = document.getElementById(`url_${clientId}`).value.trim();
         const expVal = document.getElementById(`exp_${clientId}`).value;
 
@@ -319,6 +331,7 @@
             label,
             bot_token,
             chat_id,
+            chat_id_2,
             urlweb
         };
         if (expVal) {
